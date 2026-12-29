@@ -5,91 +5,140 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premium Video</title>
 <style>
-body{background:#101010;color:white;font-family:Arial;margin:0;padding:15px}
-h2{text-align:center;color:#ffc107}
-.box{background:#222;padding:15px;border-radius:12px;margin:12px 0}
-input,button{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;border:0;border-radius:7px}
-button{background:#ffc107;font-weight:bold}
-video{width:100%;border-radius:8px}
+*{box-sizing:border-box}
+body{margin:0;background:#10121a;color:white;font-family:Arial,sans-serif}
+header{background:#1b2030;padding:20px;text-align:center;font-size:25px;font-weight:bold;color:#ffc83d}
+.container{padding:15px;max-width:700px;margin:auto}
+input,button{width:100%;padding:13px;margin:7px 0;border:0;border-radius:9px;font-size:15px}
+input{background:#282d3b;color:white}
+button{background:#ffc83d;color:#171717;font-weight:bold}
+.box{background:#202636;padding:14px;border-radius:13px;margin:13px 0}
+video{width:100%;border-radius:10px;background:#000}
+h3{color:#ffc83d}
+.hidden{display:none}
+#search{margin-top:15px}
 small{color:#bbb}
 </style>
 </head>
 <body>
-<h2>🎬 Premium Video</h2>
 
-<div class="box" id="login">
-<h3>Admin Login</h3>
-<input id="password" type="password" placeholder="Admin Password">
-<button onclick="loginAdmin()">Login</button>
-<small>ডেমো পাসওয়ার্ড: change123</small>
+<header>🎬 PREMIUM VIDEO</header>
+
+<div class="container">
+
+<div class="box">
+<h3>🔎 ভিডিও খুঁজুন</h3>
+<input id="search" placeholder="ভিডিওর নাম লিখুন..." oninput="showVideos()">
 </div>
 
-<div class="box" id="admin" style="display:none">
-<h3>Admin Panel</h3>
+<div class="box" id="login">
+<h3>🔐 Admin Login</h3>
+<input id="password" type="password" placeholder="Admin Password">
+<button onclick="login()">Login</button>
+<small>Admin-এর জন্য</small>
+</div>
+
+<div class="box hidden" id="admin">
+<h3>👑 Admin Panel</h3>
 <input id="title" placeholder="ভিডিওর নাম">
-<input id="url" placeholder="ভিডিও MP4 লিংক">
-<button onclick="addVideo()">ভিডিও যোগ করুন</button>
+<input id="file" type="file" accept="video/*">
+<button onclick="addVideo()">➕ ভিডিও যোগ করুন</button>
 <button onclick="logout()">Logout</button>
 </div>
 
+<h3>📺 সব ভিডিও</h3>
 <div id="videos"></div>
 
-<script>
-let videos = JSON.parse(localStorage.getItem("videos") || "[]");
-let isAdmin = false;
+</div>
 
-function loginAdmin(){
- if(document.getElementById("password").value === "change123"){
-  isAdmin = true;
-  document.getElementById("login").style.display="none";
-  document.getElementById("admin").style.display="block";
+<script>
+let videos=[];
+let isAdmin=false;
+let activeUrls=[];
+
+function login(){
+ if(document.getElementById('password').value==='Rishad'){
+  isAdmin=true;
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('admin').classList.remove('hidden');
   showVideos();
- }else alert("ভুল পাসওয়ার্ড");
+ }else alert('ভুল পাসওয়ার্ড!');
 }
 
 function logout(){
  isAdmin=false;
- document.getElementById("login").style.display="block";
- document.getElementById("admin").style.display="none";
+ document.getElementById('login').classList.remove('hidden');
+ document.getElementById('admin').classList.add('hidden');
+ document.getElementById('password').value='';
  showVideos();
 }
 
 function addVideo(){
- let title=document.getElementById("title").value.trim();
- let url=document.getElementById("url").value.trim();
- if(!title || !url){alert("নাম ও লিংক দিন");return;}
- if(!/^https:\/\/.+\.mp4(?:\?.*)?$/i.test(url)){
-  alert("সঠিক HTTPS MP4 লিংক দিন");return;
+ const title=document.getElementById('title').value.trim();
+ const file=document.getElementById('file').files[0];
+
+ if(!title || !file){
+  alert('ভিডিওর নাম ও ফাইল নির্বাচন করুন');
+  return;
  }
+
+ const url=URL.createObjectURL(file);
  videos.push({title,url});
- localStorage.setItem("videos",JSON.stringify(videos));
- document.getElementById("title").value="";
- document.getElementById("url").value="";
+ activeUrls.push(url);
+
+ document.getElementById('title').value='';
+ document.getElementById('file').value='';
  showVideos();
+ alert('ভিডিও যোগ হয়েছে!');
 }
 
 function deleteVideo(i){
  if(!isAdmin)return;
+ URL.revokeObjectURL(videos[i].url);
  videos.splice(i,1);
- localStorage.setItem("videos",JSON.stringify(videos));
  showVideos();
 }
 
 function showVideos(){
- let html="";
- videos.forEach((v,i)=>{
-  html+=`<div class="box"><h3>${escapeHtml(v.title)}</h3>
-  <video controls playsinline><source src="${escapeHtml(v.url)}" type="video/mp4"></video>
-  ${isAdmin?`<button onclick="deleteVideo(${i})">Delete</button>`:""}
-  </div>`;
- });
- document.getElementById("videos").innerHTML=html || "<p>এখনো কোনো ভিডিও যোগ করা হয়নি।</p>";
-}
+ const area=document.getElementById('videos');
+ area.replaceChildren();
 
-function escapeHtml(s){
- return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const term=document.getElementById('search').value.toLowerCase();
+ const filtered=videos.filter(v=>v.title.toLowerCase().includes(term));
+
+ if(filtered.length===0){
+  area.textContent='কোনো ভিডিও পাওয়া যায়নি।';
+  return;
+ }
+
+ filtered.forEach(v=>{
+  const i=videos.indexOf(v);
+  const box=document.createElement('div');
+  box.className='box';
+
+  const heading=document.createElement('h3');
+  heading.textContent='🎥 '+v.title;
+
+  const player=document.createElement('video');
+  player.src=v.url;
+  player.controls=true;
+  player.playsInline=true;
+  player.setAttribute('controlsList','nodownload');
+
+  box.append(heading,player);
+
+  if(isAdmin){
+   const del=document.createElement('button');
+   del.textContent='🗑️ ভিডিও ডিলিট';
+   del.onclick=()=>deleteVideo(i);
+   box.append(del);
+  }
+
+  area.append(box);
+ });
 }
 showVideos();
 </script>
+
 </body>
 </html>
