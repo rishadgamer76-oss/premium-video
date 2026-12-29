@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premium Video</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#10121a;color:white;font-family:Arial,sans-serif}
@@ -16,7 +17,6 @@ button{background:#ffc83d;color:#171717;font-weight:bold}
 video{width:100%;border-radius:10px;background:#000}
 h3{color:#ffc83d}
 .hidden{display:none}
-#search{margin-top:15px}
 small{color:#bbb}
 </style>
 </head>
@@ -31,115 +31,165 @@ small{color:#bbb}
 <input id="search" placeholder="ভিডিওর নাম লিখুন..." oninput="showVideos()">
 </div>
 
-<!-- Admin Login -->
+<button onclick="toggleLogin()">🔐 Admin Login</button>
+
 <div class="box hidden" id="login">
-  <h3>🔐 Admin Login</h3>
-  <input id="password" type="password" placeholder="Admin Password">
-  <button onclick="login()">Login</button>
-  <small>Admin-এর জন্য</small>
+<h3>Admin Login</h3>
+<input id="email" type="email" placeholder="Admin Email">
+<input id="password" type="password" placeholder="Admin Password">
+<button onclick="login()">Login</button>
 </div>
 
 <div class="box hidden" id="admin">
 <h3>👑 Admin Panel</h3>
-<input id="title" placeholder="ভিডিওর নাম">
 <input id="file" type="file" accept="video/*">
-<button onclick="addVideo()">➕ ভিডিও যোগ করুন</button>
+<button onclick="addVideo()">➕ ভিডিও আপলোড</button>
 <button onclick="logout()">Logout</button>
 </div>
 
 <h3>📺 সব ভিডিও</h3>
-<div id="videos"></div>
+<div id="videos">ভিডিও লোড হচ্ছে...</div>
 
 </div>
 
 <script>
-let videos=[];
-let isAdmin=false;
-let activeUrls=[];
+// Supabase configuration
+const SUPABASE_URL = "https://gbysjgjubefhrcejbxeb.supabase.co";
+const SUPABASE_KEY = "এখানে তোমার Supabase Publishable Key বসাও";
 
-function login(){
- if(document.getElementById('password').value==='1234){
-  isAdmin=true;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let isAdmin = false;
+let videoFiles = [];
+
+function toggleLogin(){
+  document.getElementById('login').classList.toggle('hidden');
+}
+
+async function login(){
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+
+  const {error} = await db.auth.signInWithPassword({email,password});
+
+  if(error){
+    alert('Login হয়নি: '+error.message);
+    return;
+  }
+
+  isAdmin = true;
   document.getElementById('login').classList.add('hidden');
   document.getElementById('admin').classList.remove('hidden');
   showVideos();
- }else alert('ভুল পাসওয়ার্ড!');
 }
 
-function logout(){
- isAdmin=false;
- document.getElementById('login').classList.remove('hidden');
- document.getElementById('admin').classList.add('hidden');
- document.getElementById('password').value='';
- showVideos();
+async function logout(){
+  await db.auth.signOut();
+  isAdmin = false;
+  document.getElementById('admin').classList.add('hidden');
+  showVideos();
 }
 
-function addVideo(){
- const title=document.getElementById('title').value.trim();
- const file=document.getElementById('file').files[0];
+async function showVideos(){
+  const area = document.getElementById('videos');
+  area.textContent = 'ভিডিও লোড হচ্ছে...';
 
- if(!title || !file){
-  alert('ভিডিওর নাম ও ফাইল নির্বাচন করুন');
-  return;
- }
+  const {data,error} = await db.storage.from('videos').list('',{
+    limit:100,
+    sortBy:{column:'name',order:'desc'}
+  });
 
- const url=URL.createObjectURL(file);
- videos.push({title,url});
- activeUrls.push(url);
-
- document.getElementById('title').value='';
- document.getElementById('file').value='';
- showVideos();
- alert('ভিডিও যোগ হয়েছে!');
-}
-
-function deleteVideo(i){
- if(!isAdmin)return;
- URL.revokeObjectURL(videos[i].url);
- videos.splice(i,1);
- showVideos();
-}
-
-function showVideos(){
- const area=document.getElementById('videos');
- area.replaceChildren();
-
- const term=document.getElementById('search').value.toLowerCase();
- const filtered=videos.filter(v=>v.title.toLowerCase().includes(term));
-
- if(filtered.length===0){
-  area.textContent='কোনো ভিডিও পাওয়া যায়নি।';
-  return;
- }
-
- filtered.forEach(v=>{
-  const i=videos.indexOf(v);
-  const box=document.createElement('div');
-  box.className='box';
-
-  const heading=document.createElement('h3');
-  heading.textContent='🎥 '+v.title;
-
-  const player=document.createElement('video');
-  player.src=v.url;
-  player.controls=true;
-  player.playsInline=true;
-  player.setAttribute('controlsList','nodownload');
-
-  box.append(heading,player);
-
-  if(isAdmin){
-   const del=document.createElement('button');
-   del.textContent='🗑️ ভিডিও ডিলিট';
-   del.onclick=()=>deleteVideo(i);
-   box.append(del);
+  if(error){
+    area.textContent = 'ভিডিও লোড হয়নি। Supabase Storage policy পরীক্ষা করতে হবে।';
+    return;
   }
 
-  area.append(box);
- });
+  videoFiles = (data || []).filter(v =>
+    v.name && v.name !== '.emptyFolderPlaceholder'
+  );
+
+  const search = document.getElementById('search').value.toLowerCase();
+  const filtered = videoFiles.filter(v =>
+    v.name.toLowerCase().includes(search)
+  );
+
+  area.replaceChildren();
+
+  if(filtered.length === 0){
+    area.textContent = 'কোনো ভিডিও পাওয়া যায়নি।';
+    return;
+  }
+
+  filtered.forEach(v=>{
+    const box = document.createElement('div');
+    box.className = 'box';
+
+    const heading = document.createElement('h3');
+    heading.textContent = '🎥 ' + v.name;
+
+    const player = document.createElement('video');
+    player.src = db.storage.from('videos').getPublicUrl(v.name).data.publicUrl;
+    player.controls = true;
+    player.playsInline = true;
+
+    box.append(heading,player);
+
+    if(isAdmin){
+      const del = document.createElement('button');
+      del.textContent = '🗑️ ভিডিও ডিলিট';
+      del.onclick = ()=>deleteVideo(v.name);
+      box.append(del);
+    }
+
+    area.append(box);
+  });
 }
-showVideos();
+
+async function addVideo(){
+  const file = document.getElementById('file').files[0];
+
+  if(!file){
+    alert('আগে ভিডিও নির্বাচন করো।');
+    return;
+  }
+
+  const safeName = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+
+  const {error} = await db.storage.from('videos').upload(safeName,file);
+
+  if(error){
+    alert('আপলোড হয়নি: '+error.message);
+    return;
+  }
+
+  alert('ভিডিও আপলোড হয়েছে!');
+  document.getElementById('file').value = '';
+  showVideos();
+}
+
+async function deleteVideo(name){
+  if(!confirm('ভিডিওটি ডিলিট করতে চাও?')) return;
+
+  const {error} = await db.storage.from('videos').remove([name]);
+
+  if(error){
+    alert('ডিলিট হয়নি: '+error.message);
+    return;
+  }
+
+  alert('ভিডিও ডিলিট হয়েছে।');
+  showVideos();
+}
+
+db.auth.getSession().then(({data})=>{
+  if(data.session){
+    isAdmin = true;
+    document.getElementById('admin').classList.remove('hidden');
+  }
+  showVideos();
+});
 </script>
 
 </body>eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdieXNqZ2p1YmVmaHJjZWpieGViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1NTY2ODUsImV4cCI6MjExNDEzMjY4NX0.VIj14GM0HcpCM0DB36Fic6cBE6hz-Pirloig4LfgfwQ
+
 </html>
