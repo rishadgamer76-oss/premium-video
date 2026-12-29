@@ -1,45 +1,95 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Premium Video</title>
-  <style>
-    body {
-      margin: 0;
-      background: #101010;
-      color: white;
-      font-family: Arial, sans-serif;
-      text-align: center;
-    }
-    header {
-      background: #202020;
-      padding: 20px;
-      font-size: 24px;
-      font-weight: bold;
-    }
-    .video-box {
-      margin: 20px;
-      padding: 15px;
-      background: #222;
-      border-radius: 12px;
-    }
-    video {
-      width: 100%;
-      border-radius: 8px;
-    }
-    h3 { color: #ffcc00; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premium Video</title>
+<style>
+body{background:#101010;color:white;font-family:Arial;margin:0;padding:15px}
+h2{text-align:center;color:#ffc107}
+.box{background:#222;padding:15px;border-radius:12px;margin:12px 0}
+input,button{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;border:0;border-radius:7px}
+button{background:#ffc107;font-weight:bold}
+video{width:100%;border-radius:8px}
+small{color:#bbb}
+</style>
 </head>
 <body>
-  <header>🎬 Premium Video</header>
+<h2>🎬 Premium Video</h2>
 
-  <div class="video-box">
-    <h3>আমার প্রথম ভিডিও</h3>
-    <video controls playsinline>
-      <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
-    </video>
-  </div>
+<div class="box" id="login">
+<h3>Admin Login</h3>
+<input id="password" type="password" placeholder="Admin Password">
+<button onclick="loginAdmin()">Login</button>
+<small>ডেমো পাসওয়ার্ড: change123</small>
+</div>
 
+<div class="box" id="admin" style="display:none">
+<h3>Admin Panel</h3>
+<input id="title" placeholder="ভিডিওর নাম">
+<input id="url" placeholder="ভিডিও MP4 লিংক">
+<button onclick="addVideo()">ভিডিও যোগ করুন</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+<div id="videos"></div>
+
+<script>
+let videos = JSON.parse(localStorage.getItem("videos") || "[]");
+let isAdmin = false;
+
+function loginAdmin(){
+ if(document.getElementById("password").value === "change123"){
+  isAdmin = true;
+  document.getElementById("login").style.display="none";
+  document.getElementById("admin").style.display="block";
+  showVideos();
+ }else alert("ভুল পাসওয়ার্ড");
+}
+
+function logout(){
+ isAdmin=false;
+ document.getElementById("login").style.display="block";
+ document.getElementById("admin").style.display="none";
+ showVideos();
+}
+
+function addVideo(){
+ let title=document.getElementById("title").value.trim();
+ let url=document.getElementById("url").value.trim();
+ if(!title || !url){alert("নাম ও লিংক দিন");return;}
+ if(!/^https:\/\/.+\.mp4(?:\?.*)?$/i.test(url)){
+  alert("সঠিক HTTPS MP4 লিংক দিন");return;
+ }
+ videos.push({title,url});
+ localStorage.setItem("videos",JSON.stringify(videos));
+ document.getElementById("title").value="";
+ document.getElementById("url").value="";
+ showVideos();
+}
+
+function deleteVideo(i){
+ if(!isAdmin)return;
+ videos.splice(i,1);
+ localStorage.setItem("videos",JSON.stringify(videos));
+ showVideos();
+}
+
+function showVideos(){
+ let html="";
+ videos.forEach((v,i)=>{
+  html+=`<div class="box"><h3>${escapeHtml(v.title)}</h3>
+  <video controls playsinline><source src="${escapeHtml(v.url)}" type="video/mp4"></video>
+  ${isAdmin?`<button onclick="deleteVideo(${i})">Delete</button>`:""}
+  </div>`;
+ });
+ document.getElementById("videos").innerHTML=html || "<p>এখনো কোনো ভিডিও যোগ করা হয়নি।</p>";
+}
+
+function escapeHtml(s){
+ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+showVideos();
+</script>
 </body>
 </html>
