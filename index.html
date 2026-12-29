@@ -31,11 +31,12 @@ small{color:#bbb}
 <input id="search" placeholder="ভিডিওর নাম লিখুন..." oninput="showVideos()">
 </div>
 
-<div class="box" id="login">
-<h3>🔐 Admin Login</h3>
-<input id="password" type="password" placeholder="Admin Password">
-<button onclick="login()">Login</button>
-<small>Admin-এর জন্য</small>
+<!-- Admin Login -->
+<div class="box hidden" id="login">
+  <h3>🔐 Admin Login</h3>
+  <input id="password" type="password" placeholder="Admin Password">
+  <button onclick="login()">Login</button>
+  <small>Admin-এর জন্য</small>
 </div>
 
 <div class="box hidden" id="admin">
@@ -57,7 +58,7 @@ let isAdmin=false;
 let activeUrls=[];
 
 function login(){
- if(document.getElementById('password').value==='Rishad'){
+ if(document.getElementById('password').value==='1234){
   isAdmin=true;
   document.getElementById('login').classList.add('hidden');
   document.getElementById('admin').classList.remove('hidden');
